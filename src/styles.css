@@ -1588,19 +1588,12 @@ body {
 #about-version { font-weight: 400; font-size: 14px; color: var(--bar-fg); }
 .about-tag { margin: 0; font-size: 13px; }
 .about-meta { margin: 6px 0 0; font-size: 12px; color: var(--bar-fg); }
-#about-link,
-#about-upstream-link {
+#about-link {
   color: var(--accent, #39c5bb);
   font-size: 13px;
   text-decoration: none;
 }
-#about-link:hover,
-#about-upstream-link:hover { text-decoration: underline; }
-.about-fork {
-  margin: 4px 0 0;
-  color: var(--bar-fg);
-  font-size: 12px;
-}
+#about-link:hover { text-decoration: underline; }
 .about-path {
   margin: 14px 0 0;
   font-size: 11px;

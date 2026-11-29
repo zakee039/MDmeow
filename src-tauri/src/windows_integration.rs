@@ -537,6 +537,73 @@ pub fn installer_cli_action() -> Option<anyhow::Result<()>> {
 }
 
 #[cfg(target_os = "windows")]
+fn notify_shell_associations_changed() {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHChangeNotify(
+            w_event_id: i32,
+            u_flags: u32,
+            dw_item1: *const std::ffi::c_void,
+            dw_item2: *const std::ffi::c_void,
+        );
+    }
+
+    const SHCNE_ASSOCCHANGED: i32 = 0x0800_0000;
+    const SHCNF_IDLIST: u32 = 0x0000;
+    unsafe {
+        SHChangeNotify(
+            SHCNE_ASSOCCHANGED,
+            SHCNF_IDLIST,
+            std::ptr::null(),
+            std::ptr::null(),
+        );
+    }
+}
+
+/// Repairs pinned TaskBar / StartMenu shortcuts that still point their icon to
+/// a versioned `C:\Windows\Installer\{ProductCode}\ProductIcon` cache path
+/// (which Windows Installer deletes on MajorUpgrade), redirecting them to the
+/// stable installed executable icon instead.
+#[cfg(target_os = "windows")]
+fn repair_pinned_shortcut_icons(exe: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let escaped_exe = exe.to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "$exe = '{escaped_exe}'; \
+         $dirs = @( \
+           (Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar'), \
+           (Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\StartMenu') \
+         ); \
+         $shell = New-Object -ComObject WScript.Shell; \
+         foreach ($dir in $dirs) {{ \
+           if (-not (Test-Path -LiteralPath $dir)) {{ continue }} \
+           Get-ChildItem -LiteralPath $dir -Filter '*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {{ \
+             try {{ \
+               $lnk = $shell.CreateShortcut($_.FullName); \
+               if ($lnk.TargetPath -ieq $exe -and $lnk.IconLocation -match '\\\\Windows\\\\Installer\\\\') {{ \
+                 $lnk.IconLocation = \"$exe,0\"; \
+                 $lnk.Save(); \
+               }} \
+             }} catch {{}} \
+           }} \
+         }}"
+    );
+
+    let _ = Command::new("powershell.exe")
+        .arg("-NoProfile")
+        .arg("-NonInteractive")
+        .arg("-WindowStyle")
+        .arg("Hidden")
+        .arg("-Command")
+        .arg(script)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+}
+
+#[cfg(target_os = "windows")]
 fn register_current_installed() -> anyhow::Result<()> {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
@@ -546,6 +613,8 @@ fn register_current_installed() -> anyhow::Result<()> {
     cleanup_legacy(&hkcu)?;
     cleanup_old_portable_entries(&hkcu, None)?;
     write_registration(&hkcu, &current_exe, &current_name)?;
+    repair_pinned_shortcut_icons(&current_exe);
+    notify_shell_associations_changed();
     Ok(())
 }
 

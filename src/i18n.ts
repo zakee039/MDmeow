@@ -32,7 +32,6 @@ const EN = {
 
   "about.tagline": "Portable WYSIWYG Markdown editor",
   "about.credit": "zakee039 · MIT License",
-  "about.forkedFrom": "Forked from",
   "about.close": "Close",
   "update.check": "Check for updates",
   "update.checking": "Checking for updates…",
@@ -243,7 +242,6 @@ const DE: Record<I18nKey, string> = {
 
   "about.tagline": "Portabler WYSIWYG-Markdown-Editor",
   "about.credit": "zakee039 · MIT-Lizenz",
-  "about.forkedFrom": "Forked from",
   "about.close": "Schließen",
   "update.check": "Nach Updates suchen",
   "update.checking": "Suche nach Updates…",
@@ -452,7 +450,6 @@ const ZH_CN: Record<I18nKey, string> = {
 
   "about.tagline": "便携式所见即所得 Markdown 编辑器",
   "about.credit": "zakee039 · MIT License",
-  "about.forkedFrom": "Forked from",
   "about.close": "关闭",
   "update.check": "检查更新",
   "update.checking": "正在检查更新…",
@@ -661,7 +658,6 @@ const JA: Record<I18nKey, string> = {
 
   "about.tagline": "ポータブル WYSIWYG Markdown エディター",
   "about.credit": "zakee039 · MIT License",
-  "about.forkedFrom": "Fork 元",
   "about.close": "閉じる",
   "update.check": "アップデートを確認",
   "update.checking": "アップデートを確認中…",
