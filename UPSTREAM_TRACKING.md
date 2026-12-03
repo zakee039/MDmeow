@@ -6,14 +6,14 @@
 
 | 字段 | 值 |
 | --- | --- |
-| MDmeow 版本 | v1.8.7 |
+| MDmeow 版本 | v1.9.2 |
 | 最后已移植上游版本（Last Integrated） | **Mowl v1.8.2** |
 | 对应上游提交 | `77210558713e9465e7a2e6bb7c985e60e77c63d5` |
 | 对应 MDmeow 移植提交 | `c4b1f6f51039850740b7a5f39070cf7c88f35606` |
-| 最后已检查上游版本（Last Reviewed） | **Mowl v2.0.1** |
-| 对应上游提交 | `7bf312e82618aab732913e70f5a8aa2cee0db8d0` |
-| 检查日期 | **2026-11-21** |
-| 本轮决定 | **不移植；维持 MDmeow v1.8.7** |
+| 最后已检查上游版本（Last Reviewed） | **Mowl v2.1.0** |
+| 对应上游提交 | `885f0278bfba229106811526aa397dffc36b70ad` |
+| 检查日期 | **2026-12-03** |
+| 本轮决定 | **不移植；维持 MDmeow v1.9.2** |
 
 > **注意：最后已检查 ≠ 最后已移植。**「已检查」表示相关版本的变动已评估和做出取舍；不代表功能已合入 MDmeow。后续比较新增上游更新，应从 Last Reviewed 对应的提交开始，而不是从 Last Integrated 重新开始。
 
@@ -22,6 +22,11 @@
 | 日期 | 检查范围 | 结论 | 简要原因 |
 | --- | --- | --- | --- |
 | 2026-11-21 | Mowl v1.8.3 → v2.0.1 | 暂不移植 | 打印页码/布局及 HTML 混合内容渲染的收益有限；v2.0.0 主题重构与 MDmeow 的 Miku Cream 和 CodeMirror 6 实现重叠且冲突风险较高；v2.0.1 修复属低优先级。保留观察，不修改程序。 |
+| 2026-12-03 | Mowl v2.1.0 | 暂不移植 | Pele 引擎会增加额外依赖且仍需保留 Mermaid 兜底，并可能导致本地渲染与 `miku-cream` 博客端 Mermaid v11 效果不一致；纯 `.mmd`/无围栏图表文件支持对当前 Markdown 写作场景优先级较低。 |
+
+### 2026-12-03 本轮逐版本摘要
+
+- **v2.1.0**：引入 Pele 作为默认图表渲染引擎（Mermaid 兜底，设置中新增 `diagram_engine` 切换）；支持直接打开与无损保存不含围栏的纯 Mermaid 图表文件（如 `.mmd` / `.mermaid`）。
 
 ### 2026-11-21 本轮逐版本摘要
 
@@ -43,5 +48,5 @@
 
 ```powershell
 git fetch --no-tags https://github.com/naderi/mowl.git main:refs/remotes/upstream/main
-git log --oneline 7bf312e82618aab732913e70f5a8aa2cee0db8d0..refs/remotes/upstream/main
+git log --oneline 885f0278bfba229106811526aa397dffc36b70ad..refs/remotes/upstream/main
 ```
