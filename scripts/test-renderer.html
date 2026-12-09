@@ -121,10 +121,29 @@
     if (getComputedStyle(content()).display === "none") throw new Error("Fold did not expand");
     summary().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     if (getComputedStyle(content()).display !== "none") throw new Error("Keyboard did not collapse fold");
+
+    openFile("highlight.md", "==Marked== and ==中文==\n\nif x==1 && y==2\n\n==https://example.com==\n\nPlain text\n");
+    await until(() => root()?.lastElementChild?.textContent === "Plain text", "Highlight fixture did not mount");
+    const marks = () => [...root().querySelectorAll("mark")].map(node => node.textContent);
+    if (!marks().includes("Marked") || !marks().includes("中文") || !marks().includes("https://example.com")) {
+      throw new Error("Parsed highlights missing: " + marks().join(", "));
+    }
+    if (!root().textContent.includes("x==1 && y==2")) throw new Error("Comparison changed");
+    const range = document.createRange();
+    range.selectNodeContents(root().lastElementChild);
+    root().focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    await delay(200);
+    root().dispatchEvent(new KeyboardEvent("keydown", { key: "h", ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    await until(() => marks().includes("Plain text"), "Highlight shortcut failed");
+    save();
+    await until(() => latest()?.path === "highlight.md", "Highlight file did not save");
+    if (!latest().contents.includes("==Plain text==") || !latest().contents.includes("x==1 && y==2")) throw new Error("Highlight Markdown serialization failed");
   }
   try {
     await run();
-    document.body.textContent = "PASS: tab ownership, pending saves, Save As, references, thematic breaks and folds";
+    document.body.textContent = "PASS: tab ownership, pending saves, Save As, references, thematic breaks, folds, highlight rendering and shortcut";
   } catch (error) {
     document.body.textContent = "FAIL: " + error.message;
     console.error(error);

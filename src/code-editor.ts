@@ -358,6 +358,24 @@ export class CodeEditor {
     view.focus();
   }
 
+  toggleHighlight(): void {
+    const view = this.#view;
+    if (!view || view.state.readOnly) return;
+    const { from, to } = view.state.selection.main;
+    const selected = view.state.doc.sliceString(from, to);
+    if (selected.includes("\n")) return;
+    const wrapped = selected.startsWith("==") && selected.endsWith("==") && selected.length >= 4;
+    const outside = !wrapped && from >= 2 && view.state.doc.sliceString(from - 2, from) === "==" &&
+      view.state.doc.sliceString(to, to + 2) === "==";
+    const start = outside ? from - 2 : from;
+    const end = outside ? to + 2 : to;
+    const insert = outside ? selected : wrapped ? selected.slice(2, -2) : "==" + selected + "==";
+    const anchor = start + (outside || wrapped ? 0 : 2);
+    const head = anchor + (wrapped ? insert.length : selected.length);
+    view.dispatch({ changes: { from: start, to: end, insert }, selection: { anchor, head } });
+    view.focus();
+  }
+
   insertPlainParagraph(): boolean {
     const view = this.#view;
     if (!view || view.state.readOnly) return false;

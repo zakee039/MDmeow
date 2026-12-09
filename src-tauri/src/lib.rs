@@ -34,7 +34,7 @@ pub fn file_arg(args: &[String]) -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", not(feature = "local-test")))]
     if let Some(result) = windows_integration::installer_cli_action() {
         if let Err(err) = result {
             eprintln!("MDmeow installer integration failed: {err:#}");
@@ -43,7 +43,7 @@ pub fn run() {
         return;
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", not(feature = "local-test")))]
     if let Err(err) = windows_integration::maintain_portable_registration() {
         eprintln!("MDmeow portable registration maintenance failed: {err:#}");
     }

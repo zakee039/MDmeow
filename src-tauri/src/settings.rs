@@ -55,6 +55,7 @@ pub struct ShortcutSettings {
     pub toggle_source: String,
     pub find: String,
     pub replace: String,
+    pub highlight: String,
     pub new_paragraph: String,
     pub settings: String,
 }
@@ -70,6 +71,7 @@ impl Default for ShortcutSettings {
             toggle_source: "Mod+/".to_string(),
             find: "Mod+F".to_string(),
             replace: "Mod+H".to_string(),
+            highlight: "Mod+Alt+H".to_string(),
             new_paragraph: "Mod+Enter".to_string(),
             settings: "Mod+,".to_string(),
         }
@@ -324,6 +326,7 @@ emoji = "Mod+."
     fn plain_paragraph_default_works_without_shortcuts_and_can_be_overridden() {
         let missing: Settings = toml::from_str("spellcheck = false").unwrap();
         assert!(!missing.spellcheck);
+        assert_eq!(missing.shortcuts.highlight, "Mod+Alt+H");
         assert_eq!(missing.shortcuts.new_paragraph, "Mod+Enter");
         let custom: Settings =
             toml::from_str("[shortcuts]\nnew_paragraph = \"Mod+Shift+Enter\"\n").unwrap();

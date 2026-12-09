@@ -665,6 +665,7 @@ body {
   vertical-align: super;
   line-height: 0;
 }
+#editor .milkdown mark,
 #editor .milkdown .mdmeow-mark {
   padding: 0.06em 0.28em;
   border-radius: 4px;

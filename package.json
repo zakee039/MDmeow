@@ -1,7 +1,7 @@
 {
   "name": "mdmeow",
   "private": true,
-  "version": "1.9.2",
+  "version": "1.9.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,7 +25,10 @@
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "mdast-util-to-markdown": "2.1.2",
-    "mermaid": "11.17.2"
+    "mermaid": "11.17.2",
+    "micromark-util-chunked": "2.0.1",
+    "micromark-util-classify-character": "2.0.1",
+    "micromark-util-resolve-all": "2.0.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

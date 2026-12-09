@@ -9,6 +9,13 @@ export type LangPref = "system" | "en" | "de" | "ja" | "zh-CN";
 export type Lang = "en" | "de" | "ja" | "zh-CN";
 
 const EN = {
+  "selectionToolbar.bold": "Bold",
+  "selectionToolbar.italic": "Italic",
+  "selectionToolbar.strikethrough": "Strikethrough",
+  "selectionToolbar.code": "Inline code",
+  "selectionToolbar.latex": "Inline math",
+  "selectionToolbar.link": "Link",
+  "selectionToolbar.ai": "Ask AI",
   "toolbar.about.title": "About MDmeow",
   "toolbar.open.title": "New / Open (Ctrl/Cmd+N, Ctrl/Cmd+O)",
   "toolbar.open.aria": "New or open file",
@@ -204,6 +211,7 @@ const EN = {
   "settings.shortcut.toggleSource": "Toggle source view",
   "settings.shortcut.find": "Find",
   "settings.shortcut.replace": "Replace",
+  "settings.shortcut.highlight": "Highlight text",
   "settings.shortcut.newParagraph": "New plain paragraph",
   "settings.shortcut.settings": "Settings",
   "settings.shortcut.capture": "Press shortcut…",
@@ -219,6 +227,13 @@ const EN = {
 export type I18nKey = keyof typeof EN;
 
 const DE: Record<I18nKey, string> = {
+  "selectionToolbar.bold": "Fett",
+  "selectionToolbar.italic": "Kursiv",
+  "selectionToolbar.strikethrough": "Durchgestrichen",
+  "selectionToolbar.code": "Inline-Code",
+  "selectionToolbar.latex": "Inline-Formel",
+  "selectionToolbar.link": "Link",
+  "selectionToolbar.ai": "KI fragen",
   "toolbar.about.title": "Über MDmeow",
   "toolbar.open.title": "Neu / Öffnen (Strg/Cmd+N, Strg/Cmd+O)",
   "toolbar.open.aria": "Neue Datei / Datei öffnen",
@@ -414,6 +429,7 @@ const DE: Record<I18nKey, string> = {
   "settings.shortcut.toggleSource": "Quelltextansicht umschalten",
   "settings.shortcut.find": "Suchen",
   "settings.shortcut.replace": "Ersetzen",
+  "settings.shortcut.highlight": "Text hervorheben",
   "settings.shortcut.newParagraph": "Neuer unformatierter Absatz",
   "settings.shortcut.settings": "Einstellungen",
   "settings.shortcut.capture": "Tastenkürzel drücken…",
@@ -427,6 +443,13 @@ const DE: Record<I18nKey, string> = {
 };
 
 const ZH_CN: Record<I18nKey, string> = {
+  "selectionToolbar.bold": "加粗",
+  "selectionToolbar.italic": "斜体",
+  "selectionToolbar.strikethrough": "删除线",
+  "selectionToolbar.code": "行内代码",
+  "selectionToolbar.latex": "行内公式",
+  "selectionToolbar.link": "链接",
+  "selectionToolbar.ai": "询问 AI",
   "toolbar.about.title": "关于 MDmeow",
   "toolbar.open.title": "新建 / 打开（Ctrl/Cmd+N，Ctrl/Cmd+O）",
   "toolbar.open.aria": "新建或打开文件",
@@ -622,6 +645,7 @@ const ZH_CN: Record<I18nKey, string> = {
   "settings.shortcut.toggleSource": "切换源码视图",
   "settings.shortcut.find": "查找",
   "settings.shortcut.replace": "替换",
+  "settings.shortcut.highlight": "高亮文本",
   "settings.shortcut.newParagraph": "新建普通段落",
   "settings.shortcut.settings": "设置",
   "settings.shortcut.capture": "请按下快捷键…",
@@ -635,6 +659,13 @@ const ZH_CN: Record<I18nKey, string> = {
 };
 
 const JA: Record<I18nKey, string> = {
+  "selectionToolbar.bold": "太字",
+  "selectionToolbar.italic": "斜体",
+  "selectionToolbar.strikethrough": "取り消し線",
+  "selectionToolbar.code": "インラインコード",
+  "selectionToolbar.latex": "インライン数式",
+  "selectionToolbar.link": "リンク",
+  "selectionToolbar.ai": "AI に質問",
   "toolbar.about.title": "MDmeow について",
   "toolbar.open.title": "新規 / 開く（Ctrl/Cmd+N, Ctrl/Cmd+O）",
   "toolbar.open.aria": "新規作成またはファイルを開く",
@@ -829,6 +860,7 @@ const JA: Record<I18nKey, string> = {
   "settings.shortcut.toggleSource": "ソース表示を切り替え",
   "settings.shortcut.find": "検索",
   "settings.shortcut.replace": "置換",
+  "settings.shortcut.highlight": "テキストを強調",
   "settings.shortcut.newParagraph": "新しい通常の段落",
   "settings.shortcut.settings": "設定",
   "settings.shortcut.capture": "ショートカットを入力…",

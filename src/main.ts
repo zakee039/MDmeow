@@ -1117,6 +1117,7 @@ function updateSourceButton(): void {
 
 function updateShortcutTitles(): void {
   if (!settings?.shortcuts) return;
+  editor.setHighlightShortcut(settings.shortcuts.highlight);
   const openBtn = document.getElementById("btn-open");
   if (openBtn) {
     openBtn.title = `${t("menu.new")} / ${t("menu.open")} (${formatShortcut(
@@ -1849,6 +1850,10 @@ function wireShortcuts(): void {
     find: () => openFind(false),
     replace: () => openFind(true),
     settings: () => settingsPanel.isOpen ? settingsPanel.close() : settingsPanel.open(),
+    highlight: () => {
+      if (codeViewVisible) codeEditor.toggleHighlight();
+      else editor.toggleHighlight();
+    },
     new_paragraph: () => {
       if (codeViewVisible) codeEditor.insertPlainParagraph();
       else editor.insertPlainParagraph();
@@ -1893,13 +1898,13 @@ function wireShortcuts(): void {
     for (const action of Object.keys(handlers) as ShortcutAction[]) {
       if (!matchesShortcut(e, settings.shortcuts[action])) continue;
       if (
-        action === "new_paragraph" &&
+        (action === "new_paragraph" || action === "highlight") &&
         (!isDocumentEditingTarget(e.target) || !isMarkdownPath(tabBar.active?.path))
       ) return;
       e.preventDefault();
       // CodeMirror's node view also handles Enter. The document command owns
       // this key press so it cannot perform a second insertion afterwards.
-      if (action === "new_paragraph") e.stopImmediatePropagation();
+      if (action === "new_paragraph" || action === "highlight") e.stopImmediatePropagation();
       if (!e.repeat) handlers[action]();
       return;
     }
@@ -2308,6 +2313,7 @@ async function bootstrap(): Promise<void> {
     hint.hidden = false;
   }
 
+  editor.setHighlightShortcut(settings.shortcuts.highlight);
   await editor.init("");
   wireWidgetPrompt();
 

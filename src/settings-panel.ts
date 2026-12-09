@@ -170,6 +170,7 @@ const SECTIONS: Section[] = [
       },
       { action: "find", kind: "shortcut", label: "settings.shortcut.find" },
       { action: "replace", kind: "shortcut", label: "settings.shortcut.replace" },
+      { action: "highlight", kind: "shortcut", label: "settings.shortcut.highlight" },
       { action: "new_paragraph", kind: "shortcut", label: "settings.shortcut.newParagraph" },
       { action: "settings", kind: "shortcut", label: "settings.shortcut.settings" },
     ],

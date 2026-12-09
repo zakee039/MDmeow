@@ -3,6 +3,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Crepe } from "@milkdown/crepe";
+import { commandsCtx } from "@milkdown/kit/core";
+import { blockConfig } from "@milkdown/kit/plugin/block";
+import { isMarkSelectedCommand } from "@milkdown/kit/preset/commonmark";
+import { highlightMark, highlightSchema, toggleHighlightCommand, repairBareAddresses } from "./highlight-mark";
+import { formatShortcut } from "./shortcuts";
 import { isMermaidLanguage, renderMermaid } from "./mermaid";
 import "@milkdown/crepe/theme/common/style.css";
 import { replaceAll, $prose } from "@milkdown/kit/utils";
@@ -37,7 +42,7 @@ import {
 } from "./block-menu";
 import { emojiInputRule } from "./emoji";
 import { listIndentKeymap } from "./list-indent";
-import { t } from "./i18n";
+import { t, type I18nKey } from "./i18n";
 import {
   configureMarkdownSerializer,
   markFencedLatexPlugin,
@@ -103,6 +108,35 @@ export class Editor {
   /** Resolved `data:` URLs, keyed by `docPath \0 src`. */
   private readonly imageCache = new Map<string, string>();
   private protectedTokens = new Map<string, string>();
+  private highlightShortcut = "Mod+Alt+H";
+  setHighlightShortcut(binding: string): void {
+    this.highlightShortcut = binding;
+    this.retranslateSelectionToolbar();
+  }
+  private retranslateSelectionToolbar(): void {
+    const keys: Record<string, I18nKey> = {
+      bold: "selectionToolbar.bold",
+      italic: "selectionToolbar.italic",
+      strikethrough: "selectionToolbar.strikethrough",
+      code: "selectionToolbar.code",
+      latex: "selectionToolbar.latex",
+      link: "selectionToolbar.link",
+      ai: "selectionToolbar.ai",
+      highlight: "settings.shortcut.highlight",
+    };
+    this.host.querySelectorAll<HTMLButtonElement>(".milkdown-toolbar [data-toolbar-item]").forEach((button) => {
+      const item = button.dataset.toolbarItem ?? "";
+      if (!keys[item]) return;
+      const label = t(keys[item]);
+      // Retain Crepe's platform-aware keymap display for native commands.
+      const suffix = item === "highlight"
+        ? (this.highlightShortcut ? ` (${formatShortcut(this.highlightShortcut)})` : "")
+        : (button.title.match(/ \([^)]*\)$/)?.[0] ?? "");
+      const title = label + suffix;
+      if (button.title !== title) button.title = title;
+      if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+    });
+  }
   private programmaticDocumentUpdate = false;
   /** A UTF-8 BOM belongs to the original source, not the Markdown parser.
    * Milkdown mishandles it in long documents and may corrupt unrelated bold
@@ -169,6 +203,21 @@ export class Editor {
     this.codeLineObserver.observe(this.host, {
       childList: true,
       subtree: true,
+    });
+    // Crepe mounts the floating toolbar lazily. Relabel only toolbar mutations,
+    // including Vue's re-rendered titles, without recreating the editor.
+    const toolbarObserver = new MutationObserver((mutations) => {
+      if (mutations.some((m) =>
+        (m.target instanceof Element && !!m.target.closest(".milkdown-toolbar")) ||
+        Array.from(m.addedNodes).some((n) => n instanceof Element &&
+          (n.matches(".milkdown-toolbar") || !!n.querySelector(".milkdown-toolbar")))
+      )) this.retranslateSelectionToolbar();
+    });
+    toolbarObserver.observe(this.host, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["title", "aria-label"],
     });
   }
 
@@ -461,10 +510,38 @@ export class Editor {
         },
         [Crepe.Feature.ImageBlock]: { proxyDomURL: this.resolveImageSrc },
         [Crepe.Feature.Placeholder]: { text: t("editor.placeholder") },
+        [Crepe.Feature.Toolbar]: {
+          boldLabel: t("selectionToolbar.bold"),
+          italicLabel: t("selectionToolbar.italic"),
+          strikethroughLabel: t("selectionToolbar.strikethrough"),
+          codeLabel: t("selectionToolbar.code"),
+          latexLabel: t("selectionToolbar.latex"),
+          linkLabel: t("selectionToolbar.link"),
+          aiLabel: t("selectionToolbar.ai"),
+          buildToolbar: (builder) => {
+            builder.getGroup("formatting").addItem("highlight", {
+              icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14.2 3.8 20.2 9.8 12.5 17.5H8.9L6.5 15.1V11.5ZM9 11.8V14L10 15H12.2L17.4 9.8 14.2 6.6ZM5.8 16 8 18.2 7.2 19H3.5ZM3 20.5H21V22.5H3Z" fill-rule="evenodd"/></svg>',
+              label: t("settings.shortcut.highlight"),
+              shortcut: this.highlightShortcut ? formatShortcut(this.highlightShortcut) : undefined,
+              active: (ctx) => ctx.get(commandsCtx).call(isMarkSelectedCommand.key, highlightSchema.type(ctx)),
+              onRun: (ctx) => { ctx.get(commandsCtx).call(toggleHighlightCommand.key); },
+            });
+          },
+        },
       },
     });
     await crepe.editor.remove(remarkPreserveEmptyLinePlugin);
     crepe.editor
+      .config((ctx) => {
+        // A resolved position is before the hit node. Crepe's ancestor-only
+        // filter can therefore accept an inline atom (e.g. math_inline) as a
+        // draggable block. Reject inline nodes before preserving its original
+        // table/blockquote ancestor rules; the provider walks up to the block.
+        ctx.update(blockConfig.key, (prev) => ({
+          ...prev,
+          filterNodes: (pos, node) => !!node?.isBlock && prev.filterNodes(pos, node),
+        }));
+      })
       .config((ctx) => configureMarkdownSerializer(ctx, () => this.listMarker))
       .config(configurePlainParagraph)
       .config((ctx) => {
@@ -491,6 +568,7 @@ export class Editor {
           onRun: () => () => true,
         });
       })
+      .use(highlightMark)
       .use(safePreserveEmptyLinePlugin)
       .use(remarkLatexDelimitersPlugin)
       .use(preserveBracketMathPlugin)
@@ -663,8 +741,12 @@ export class Editor {
     if (!this.crepe) return false;
     try {
       const processor = this.crepe.editor.ctx.get(remarkCtx);
-      const a = Editor.normalizeAst(processor.parse(source));
-      const b = Editor.normalizeAst(processor.parse(serialized));
+      const parsedA = processor.parse(source);
+      const parsedB = processor.parse(serialized);
+      repairBareAddresses(parsedA);
+      repairBareAddresses(parsedB);
+      const a = Editor.normalizeAst(parsedA);
+      const b = Editor.normalizeAst(parsedB);
       return JSON.stringify(a) === JSON.stringify(b);
     } catch {
       return false;
@@ -687,6 +769,8 @@ export class Editor {
         }>;
       };
       const rawB = processor.parse(serialized) as { children?: unknown[] };
+      repairBareAddresses(rawA);
+      repairBareAddresses(rawB);
       const childrenA = rawA.children;
       const childrenB = rawB.children;
       if (
@@ -936,6 +1020,7 @@ export class Editor {
    *  reload — it is only visible on an empty document). */
   retranslate(): void {
     this.blockMenu?.retranslate();
+    this.retranslateSelectionToolbar();
     retranslateWidgets(this.host);
   }
 
@@ -945,6 +1030,11 @@ export class Editor {
     if (!view) return;
     view.dispatch(view.state.tr.insertText(text));
     view.focus();
+  }
+
+  toggleHighlight(): void {
+    this.crepe?.editor.action((ctx) => ctx.get(commandsCtx).call(toggleHighlightCommand.key));
+    this.view()?.focus();
   }
 
   /** Start a top-level, unformatted paragraph at the cursor. */

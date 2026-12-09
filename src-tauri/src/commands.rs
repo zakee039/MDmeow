@@ -51,21 +51,27 @@ pub fn save_settings(state: State<AppState>, settings: Settings) -> Result<(), S
 
 #[tauri::command]
 pub fn get_open_with_status() -> OpenWithStatus {
+    if cfg!(feature = "local-test") {
+        return OpenWithStatus { available: false, registered: false, managed_by_msi: false, can_modify: false, registered_extensions: vec![] };
+    }
     windows_integration::open_with_status()
 }
 
 #[tauri::command]
 pub fn register_open_with() -> Result<OpenWithStatus, String> {
+    if cfg!(feature = "local-test") { return Err("Disabled in local test build".into()); }
     windows_integration::register_open_with().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn register_file_associations(extensions: Vec<String>) -> Result<OpenWithStatus, String> {
+    if cfg!(feature = "local-test") { return Err("Disabled in local test build".into()); }
     windows_integration::register_file_associations(extensions).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn unregister_open_with() -> Result<OpenWithStatus, String> {
+    if cfg!(feature = "local-test") { return Err("Disabled in local test build".into()); }
     windows_integration::unregister_open_with().map_err(|e| e.to_string())
 }
 

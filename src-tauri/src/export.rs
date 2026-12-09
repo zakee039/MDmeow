@@ -23,10 +23,86 @@ fn markdown_options() -> Options<'static> {
     opts.extension.autolink = true;
     opts.extension.footnotes = true;
     opts.extension.superscript = true;
+    opts.extension.highlight = true;
     opts.extension.math_dollars = true;
     opts.extension.math_latex = true;
     opts.render.r#unsafe = true;
     opts
+}
+
+/// comrak pairs any two `==`, also the comparisons in `x==1 && y==2`. As in the
+/// editor, a `==` between two ASCII letters or digits is plain text: hide it
+/// from the parser. `restore_equals` puts it back, wherever it ended up.
+fn shield_comparisons(markdown: &str, kept_equals: &str) -> String {
+    let chars: Vec<char> = markdown.chars().collect();
+    let mut out = String::with_capacity(markdown.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] != '=' {
+            out.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let end = i + chars[i..].iter().take_while(|&&c| c == '=').count();
+        let in_word = end - i == 2
+            && i > 0
+            && chars[i - 1].is_ascii_alphanumeric()
+            && chars.get(end).is_some_and(char::is_ascii_alphanumeric);
+        for _ in i..end {
+            if in_word { out.push_str(kept_equals); } else { out.push('='); }
+        }
+        i = end;
+    }
+    out
+}
+
+/// Undo `shield_comparisons`, including inside link targets (percent-encoded).
+fn restore_equals(html: &str, kept_equals: &str) -> String {
+    html.replace(kept_equals, "=")
+}
+
+/// Position of the last `==` in `text` that can open a highlight: not part of a
+/// word and followed by something (or by the address right after the text).
+fn last_opener(text: &str) -> Option<usize> {
+    text.rmatch_indices("==").map(|(i, _)| i).find(|&i| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + 2..].chars().next();
+        !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '=')
+            && !after.is_some_and(|c| c.is_whitespace() || c == '=')
+    })
+}
+
+/// comrak reads the closing `==` of `==https://example.com==` as part of the
+/// bare address. Give it back and mark the text from the opener on.
+fn repair_bare_addresses(html: &str) -> String {
+    const LINK: &str = "<a href=\"";
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.find(LINK) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let href = &rest[LINK.len()..];
+        let link = href.find("\">").and_then(|q| {
+            let label_end = href[q + 2..].find("</a>")?;
+            Some((&href[..q], &href[q + 2..q + 2 + label_end]))
+        });
+        // the opener has to be in the text right before the link, not beyond a tag
+        let text_start = out.rfind(['>', '\n']).map_or(0, |i| i + 1);
+        match (link, last_opener(&out[text_start..])) {
+            (Some((url, label)), Some(open)) if url.ends_with("==") && label.ends_with("==") => {
+                out.replace_range(text_start + open..text_start + open + 2, "<mark>");
+                let (url_cut, label_cut) = (&url[..url.len() - 2], &label[..label.len() - 2]);
+                out.push_str(&format!("{LINK}{url_cut}\">{label_cut}</a></mark>"));
+                rest = &rest[LINK.len() + url.len() + 2 + label.len() + "</a>".len()..];
+            }
+            _ => {
+                out.push_str(LINK);
+                rest = &rest[LINK.len()..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn escape_html(input: &str) -> String {
@@ -62,7 +138,11 @@ fn render_template(pairs: &[(&str, &str)]) -> String {
 /// they are read and inlined as `data:` URLs so the output stands alone
 /// (needed for HTML export and printing).
 pub fn render_html(markdown: &str, title: &str, doc_path: Option<&str>, for_print: bool) -> String {
-    let doc = Document::fragment(markdown_to_html(markdown, &markdown_options()));
+    // Use a fresh ASCII sentinel so real private-use characters and URLs
+    // containing their percent-encoded bytes survive export unchanged.
+    let kept_equals = format!("MDMEOWEQ{}END", uuid::Uuid::new_v4().simple());
+    let html = markdown_to_html(&shield_comparisons(markdown, &kept_equals), &markdown_options());
+    let doc = Document::fragment(restore_equals(&repair_bare_addresses(&html), &kept_equals));
     if for_print {
         doc.select("script, iframe, frame, object, embed, meta, base, link")
             .remove();
@@ -185,6 +265,22 @@ mod tests {
         assert!(!html.contains("<iframe title="));
         assert!(html.contains("<strong>Printable</strong>"));
         assert!(html.contains("script-src 'nonce-"));
+    }
+
+    #[test]
+    fn text_highlight_and_comparisons_are_consistent() {
+        for print in [false, true] {
+            let source = "==marked== and ==中文==\n\nif x==1 && y==2, a == b\n\n`k==v` [q](https://e.com/?a==b) ==yes==\n\n==https://example.com==\n\n<mark>native</mark>\n\n```js\nx==1\n```\n";
+            let out = render_html(source, "t", None, print);
+            assert!(out.contains("<mark>marked</mark> and <mark>中文</mark>"));
+            assert!(out.contains("x==1 &amp;&amp; y==2, a == b"));
+            assert!(out.contains("<code>k==v</code>"));
+            assert!(out.contains("href=\"https://e.com/?a==b\""));
+            assert!(out.contains("<mark>yes</mark>"));
+            assert!(out.contains("<mark><a href=\"https://example.com\">https://example.com</a></mark>"));
+            assert!(out.contains("<mark>native</mark>"));
+            assert!(out.contains("x==1\n</code>"));
+        }
     }
 
     #[test]

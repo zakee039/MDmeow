@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MDmeow block handle / toolbar regression</title>
+<div id="editor" style="width:1000px;margin:60px auto;"></div>
+<pre id="result">RUNNING</pre>
+<script type="module">
+import { Editor } from "/src/editor.ts";
+import { setLang } from "/src/i18n.ts";
+import "/src/styles.css";
+const out=document.querySelector("#result");
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+function check(ok,msg){if(!ok)throw Error(msg);out.textContent+="\nPASS "+msg}
+async function until(f,msg){for(let i=0;i<100;i++){if(f())return;await delay(30)}throw Error(msg)}
+try {
+ const host=document.querySelector("#editor");
+ const editor=new Editor(host);
+ setLang("zh-CN");
+ await editor.init("Python 的 \x60np.ndarray\x60、数学符号 $x_i$、英文 word embedding 和中文词向量同处一段。\n\n普通段落。\n");
+ const root=host.querySelector(".ProseMirror");
+ const math=root.querySelector('[data-type="math_inline"]');
+ check(!!math,"Inline math node rendered");
+ const p=math.closest("p");
+ const view=editor.view();
+ // Force the center probe used by Milkdown's block service onto the inline math.
+ const box=math.getBoundingClientRect();
+ const x=(box.left+box.right)/2,y=(box.top+box.bottom)/2;
+ const orig=root.getBoundingClientRect.bind(root);
+ root.getBoundingClientRect=()=>{const r=orig();return new DOMRect(x-r.width/2,r.y,r.width,r.height)};
+ const inside=view.posAtCoords({left:x,top:y})?.inside;
+ check(inside>=0 && view.state.doc.nodeAt(inside)?.type.name==="math_inline","Probe actually hits inline math");
+ await delay(350);
+ const hit=document.elementFromPoint(x,y);
+ check(!!hit && root.contains(hit),"Probe points inside editor: "+hit?.tagName);
+ const handle=()=>host.querySelector('.milkdown-block-handle[data-show="true"]');
+ for(let i=0;i<10&&!handle();i++){p.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:y,pointerType:"mouse"}));await delay(250)}
+ await until(handle,"Handle did not show: "+host.querySelector('.milkdown-block-handle')?.outerHTML);
+ const h=handle().getBoundingClientRect(),pr=p.getBoundingClientRect();
+ check(h.right<=pr.left+1,"Handle is outside paragraph: "+h.right+" <= "+pr.left);
+ root.getBoundingClientRect=orig;
+ const from=view.posAtDOM(p,0);
+ view.focus();
+ const {TextSelection}=await import("@milkdown/kit/prose/state");
+ view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc,from,from+6)));
+ const btn=k=>host.querySelector('[data-toolbar-item="'+k+'"]');
+ await until(()=>btn("bold")&&btn("highlight"),"Toolbar not mounted");
+ const labels={
+ "zh-CN":["加粗","斜体","删除线","行内代码","行内公式","链接","高亮文本"],
+ en:["Bold","Italic","Strikethrough","Inline code","Inline math","Link","Highlight text"],
+ ja:["太字","斜体","取り消し線","インラインコード","インライン数式","リンク","テキストを強調"],
+ de:["Fett","Kursiv","Durchgestrichen","Inline-Code","Inline-Formel","Link","Text hervorheben"]};
+ const items=["bold","italic","strikethrough","code","latex","link","highlight"];
+ for(const [lang,names] of Object.entries(labels)){
+  setLang(lang);editor.retranslate();
+  await delay(80);
+  for(let i=0;i<items.length;i++){const b=btn(items[i]);check(b&&b.getAttribute("aria-label")===names[i]&&b.title.startsWith(names[i]),lang+" "+items[i]);}
+ }
+ editor.setHighlightShortcut("Mod+Shift+H");check(btn("highlight").title.includes("Shift+H"),"Rebound highlight shortcut");
+ editor.setHighlightShortcut("");check(!btn("highlight").title.includes("("),"Disabled highlight shortcut");
+ check(btn("bold").title.includes("("),"Native shortcut preserved");
+ await editor.destroy();
+ out.textContent+="\nALL PASS";
+} catch(e){out.textContent+="\nFAIL "+e.stack;console.error(e)}
+</script>

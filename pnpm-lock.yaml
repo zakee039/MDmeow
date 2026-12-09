@@ -47,6 +47,15 @@ importers:
       mermaid:
         specifier: 11.17.2
         version: 11.17.2
+      micromark-util-chunked:
+        specifier: 2.0.1
+        version: 2.0.1
+      micromark-util-classify-character:
+        specifier: 2.0.1
+        version: 2.0.1
+      micromark-util-resolve-all:
+        specifier: 2.0.1
+        version: 2.0.1
     devDependencies:
       '@tauri-apps/cli':
         specifier: ^2

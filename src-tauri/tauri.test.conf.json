@@ -1,0 +1,22 @@
+{
+  "identifier": "com.zakee039.mdmeow.localtest",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MDmeow Test",
+        "width": 640,
+        "height": 680,
+        "minWidth": 480,
+        "minHeight": 360,
+        "resizable": true,
+        "decorations": true,
+        "visible": false,
+        "dragDropEnabled": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}

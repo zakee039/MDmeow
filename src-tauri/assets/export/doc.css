@@ -85,6 +85,7 @@ html, body { margin: 0; background: var(--bg); }
   padding: 10px 16px 10px 18px;
   margin-left: 0;
 }
+.markdown-body mark { background: rgba(57, 197, 187, 0.24); color: inherit; padding: 0.06em 0.28em; border-radius: 4px; }
 .markdown-body code {
   color: #176f68;
   background: #e2f4f1;

@@ -49,6 +49,7 @@ close_tab = "Mod+W"
 toggle_source = "Mod+/"
 find = "Mod+F"
 replace = "Mod+H"
+highlight = "Mod+Alt+H" # toggle text highlighting
 new_paragraph = "Mod+Enter"  # split at the cursor into a new plain paragraph
 settings = "Mod+,"
 

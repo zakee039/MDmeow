@@ -9,6 +9,7 @@ export type ShortcutAction =
   | "toggle_source"
   | "find"
   | "replace"
+  | "highlight"
   | "new_paragraph"
   | "settings";
 
@@ -24,6 +25,7 @@ export const DEFAULT_SHORTCUTS: ShortcutSettings = {
   toggle_source: "Mod+/",
   find: "Mod+F",
   replace: "Mod+H",
+  highlight: "Mod+Alt+H",
   new_paragraph: "Mod+Enter",
   settings: "Mod+,",
 };
