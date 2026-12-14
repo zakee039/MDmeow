@@ -10,10 +10,10 @@
 | 最后已移植上游版本（Last Integrated） | **Mowl v1.8.2** |
 | 对应上游提交 | `77210558713e9465e7a2e6bb7c985e60e77c63d5` |
 | 对应 MDmeow 移植提交 | `c4b1f6f51039850740b7a5f39070cf7c88f35606` |
-| 最后已检查上游版本（Last Reviewed） | **Mowl v2.3.2** |
-| 对应上游提交 | `efc43aeaccaca0667366741b54f1e81be3608536` |
-| 检查日期 | **2026-12-09** |
-| 本轮决定 | **选择性适配 v2.3.0–v2.3.2 高亮功能；v1.9.3 已验收** |
+| 最后已检查上游版本（Last Reviewed） | **Mowl v2.4.1** |
+| 对应上游提交 | `fd32cea707d30bbb93197fe197800c8f8ded87f1` |
+| 检查日期 | **2026-12-14** |
+| 本轮决定 | **不移植；维持 MDmeow v1.9.3** |
 
 > **注意：最后已检查 ≠ 最后已移植。**「已检查」表示相关版本的变动已评估和做出取舍；不代表功能已合入 MDmeow。后续比较新增上游更新，应从 Last Reviewed 对应的提交开始，而不是从 Last Integrated 重新开始。
 
@@ -25,6 +25,12 @@
 | 2026-12-03 | Mowl v2.1.0 | 暂不移植 | Pele 引擎会增加额外依赖且仍需保留 Mermaid 兜底，并可能导致本地渲染与 `miku-cream` 博客端 Mermaid v11 效果不一致；纯 `.mmd`/无围栏图表文件支持对当前 Markdown 写作场景优先级较低。 |
 | 2026-12-07 | Mowl v2.2.0 | 不移植 | Miku Cream 已针对正文留白、排版与窗口空间利用做过调整，目前默认布局符合使用需求；增加宽度滑块、加减按钮及全宽切换会增加工具栏拥挤程度、操作成本和内容宽度适配维护成本，收益有限。保留现有界面与程序版本。 |
 | 2026-12-09 | Mowl v2.3.0 → v2.3.2 | 暂不移植；高亮语法待确认 | `==text==` 是有价值的候选扩展，需验证中文、链接、公式、比较表达式、源码往返及 Miku Cream 博客兼容性；本地已支持 `<mark>` 和 `<u>`，无需重复移植。文件打开误修改问题先复现，避免照搬全局末尾空行裁剪而破坏无损保存策略。 |
+| 2026-12-14 | Mowl v2.4.0 → v2.4.1 | 不移植 | MDmeow 主打轻量「用完就走」体验，不面向多标签重型会话场景：v2.4.1 的多标签快捷键、多标签会话并行恢复等收益极低；v2.4.0 的外置语言包与签名拉取会增加发版复杂度，现有内置多语言已足够。维持现有实现与程序版本。 |
+
+### 2026-12-14 本轮逐版本摘要
+
+- **v2.4.0**：将界面语言改为程序同级目录的 `lang/<code>.json` 外置文件（仅英文内置，支持 `lang/<code>.user.json` 用户覆写），扩展至 13 种语言，并在启动与更新检查时从 Release 拉取带签名的 `lang.zip`。
+- **v2.4.1**：新增标签页快捷键（`Ctrl+Tab` / `Ctrl+Shift+Tab` 可配置、`Ctrl/Cmd+PageDown` / `PageUp`、`Alt+1`–`9`）与激活标签滚动；修复会话恢复时 `active_tab` 被重置为 0 的问题并改为并行读取文件；在文档挂载前先于内存收敛 ProseMirror 插件事务并将 `switching` 改为引用计数。
 
 ### 2026-12-09 本轮逐版本摘要
 
@@ -62,5 +68,5 @@
 
 ```powershell
 git fetch --no-tags https://github.com/naderi/mowl.git main:refs/remotes/upstream/main
-git log --oneline efc43aeaccaca0667366741b54f1e81be3608536..refs/remotes/upstream/main
+git log --oneline fd32cea707d30bbb93197fe197800c8f8ded87f1..refs/remotes/upstream/main
 ```
