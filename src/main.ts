@@ -183,6 +183,8 @@ let loadingSeq = 0;
 let loadingShowTimer: number | undefined;
 const activeLoadings = new Map<number, string>();
 let viewLoadToken = 0;
+let currentViewLoad: Promise<void> = Promise.resolve();
+let resolvingExitPrompts = false;
 let dirtySyncTimer: number | undefined;
 
 function latestLoadingLabel(): string {
@@ -291,10 +293,12 @@ function scheduleTextStats(recount = false, debounced = false): void {
 async function writeView(
   md: string,
   scrollTop = 0,
-  options?: { focusAfter?: boolean },
+  options?: { focusAfter?: boolean; promptWidgets?: boolean },
 ): Promise<void> {
   const token = ++viewLoadToken;
   const tab = tabBar.active;
+  const focusAfter = !resolvingExitPrompts && Boolean(options?.focusAfter);
+  const promptWidgets = !resolvingExitPrompts && options?.promptWidgets !== false;
   mountedTab = undefined;
   closeWidgetPrompt();
   window.clearTimeout(dirtySyncTimer);
@@ -308,7 +312,7 @@ async function writeView(
     if (token !== viewLoadToken) return;
     scheduleTextStats(true);
     updateIntegrityWarning();
-    if (options?.focusAfter) codeEditor.focus();
+    if (focusAfter) codeEditor.focus();
     return;
   }
 
@@ -355,7 +359,7 @@ async function writeView(
       if (token !== viewLoadToken) return;
       scheduleTextStats(true);
       updateIntegrityWarning();
-      if (options?.focusAfter) codeEditor.focus();
+      if (focusAfter) codeEditor.focus();
       return;
     }
 
@@ -366,6 +370,7 @@ async function writeView(
     updateIntegrityWarning();
     const widgetSummary = editor.htmlWidgetSummary();
     const shouldPromptWidgets = Boolean(
+      promptWidgets &&
       tab &&
       tab === tabBar.active &&
       widgetSummary.scriptedCount > 0 &&
@@ -380,7 +385,7 @@ async function writeView(
     requestAnimationFrame(() => {
       if (token !== viewLoadToken) return;
       editorHost.scrollTop = scrollTop;
-      if (options?.focusAfter && !shouldPromptWidgets) editor.focus();
+      if (focusAfter && !shouldPromptWidgets) editor.focus();
       switching = false;
     });
   } finally {
@@ -529,12 +534,17 @@ function beginTitleRename(): void {
   titleInput.setSelectionRange(0, dot > 0 ? dot : name.length);
 }
 
-function persistSoon(): void {
+function syncSessionSettings(preferredActiveTab?: Tab): void {
   const withPath = tabBar.tabs.filter((t) => t.path);
   settings.open_files = withPath.map((t) => t.path as string);
-  const activePath = tabBar.active?.path ?? null;
+  const activePath = (preferredActiveTab ?? tabBar.active)?.path ?? null;
   const idx = activePath ? settings.open_files.indexOf(activePath) : -1;
   settings.active_tab = idx < 0 ? 0 : idx;
+}
+
+function persistSoon(): void {
+  if (closing) return;
+  syncSessionSettings();
 
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(() => {
@@ -689,11 +699,15 @@ tabBar.onActivate = (next: Tab, prev: Tab | null) => {
   codeEditor.setLineWrap(settings.code_line_wrap);
   updateTitle();
   updateSourceButton();
-  void writeView(next.content, next.scrollTop, { focusAfter: true });
+  currentViewLoad = writeView(next.content, next.scrollTop, {
+    focusAfter: !resolvingExitPrompts,
+    promptWidgets: !resolvingExitPrompts,
+  });
   persistSoon();
 };
 
 tabBar.onCloseRequest = async (tab: Tab) => {
+  if (closing || !tabBar.tabs.some((x) => x.id === tab.id)) return;
   if (tab === tabBar.active && dirtySyncTimer !== undefined) {
     syncActiveDirtyNow();
   }
@@ -705,6 +719,7 @@ tabBar.onCloseRequest = async (tab: Tab) => {
       if (!saved) return;
     }
   }
+  if (closing || !tabBar.tabs.some((x) => x.id === tab.id)) return;
   tabBar.remove(tab.id);
   persistSoon();
 };
@@ -1295,15 +1310,31 @@ function wireWidgetPrompt(): void {
 // --- Shared in-app modal dialog -----------------------------------------
 
 type SavePromptChoice = "save" | "discard" | "cancel";
+type ExitSavePromptChoice =
+  | "save"
+  | "discard"
+  | "save_all"
+  | "discard_all"
+  | "cancel";
 
 interface AppDialogButton<T> {
   label: string;
   value: T;
+  autoFocus?: boolean;
+}
+
+interface AppDialogSection<T> {
+  label?: string;
+  file?: string;
+  fileTitle?: string;
+  buttons: AppDialogButton<T>[];
 }
 
 interface AppDialogOptions<T> {
   title: string;
-  message: string;
+  message?: string;
+  note?: string;
+  sections?: AppDialogSection<T>[];
   buttons: AppDialogButton<T>[];
   cancelValue: T;
   restoreEditorFocusOnCancel?: boolean;
@@ -1312,6 +1343,8 @@ interface AppDialogOptions<T> {
 const appDialogEl = document.getElementById("app-dialog") as HTMLElement;
 const appDialogTitleEl = document.getElementById("app-dialog-title") as HTMLElement;
 const appDialogMessageEl = document.getElementById("app-dialog-message") as HTMLElement;
+const appDialogNoteEl = document.getElementById("app-dialog-note") as HTMLElement;
+const appDialogSectionsEl = document.getElementById("app-dialog-sections") as HTMLElement;
 const appDialogActionsEl = document.getElementById("app-dialog-actions") as HTMLElement;
 
 let appDialogPending: {
@@ -1329,6 +1362,11 @@ function showAppDialog<T>(options: AppDialogOptions<T>): Promise<T> {
       settled = true;
       appDialogPending = null;
       appDialogEl.hidden = true;
+      appDialogSectionsEl.hidden = true;
+      appDialogSectionsEl.replaceChildren();
+      appDialogNoteEl.hidden = true;
+      appDialogNoteEl.textContent = "";
+      appDialogActionsEl.classList.remove("mdmeow-modal-actions-separated");
       appDialogActionsEl.replaceChildren();
       resolve(value);
       if (isCancel && options.restoreEditorFocusOnCancel) {
@@ -1341,23 +1379,71 @@ function showAppDialog<T>(options: AppDialogOptions<T>): Promise<T> {
     };
 
     appDialogTitleEl.textContent = options.title;
-    appDialogMessageEl.textContent = options.message;
+    const messageText = options.message ?? "";
+    appDialogMessageEl.textContent = messageText;
+    appDialogMessageEl.hidden = messageText.length === 0;
+
+    const noteText = options.note ?? "";
+    appDialogNoteEl.textContent = noteText;
+    appDialogNoteEl.hidden = noteText.length === 0;
+
+    appDialogSectionsEl.replaceChildren();
     appDialogActionsEl.replaceChildren();
 
     let firstBtn: HTMLButtonElement | null = null;
-    for (const item of options.buttons) {
+    let preferredBtn: HTMLButtonElement | null = null;
+    const makeButton = (item: AppDialogButton<T>): HTMLButtonElement => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "mdmeow-modal-btn";
       btn.textContent = item.label;
       btn.addEventListener("click", () => finish(item.value, item.value === options.cancelValue));
-      appDialogActionsEl.appendChild(btn);
       if (!firstBtn) firstBtn = btn;
+      if (item.autoFocus && !preferredBtn) preferredBtn = btn;
+      return btn;
+    };
+
+    const hasSections = Boolean(options.sections && options.sections.length > 0);
+    appDialogSectionsEl.hidden = !hasSections;
+    appDialogActionsEl.classList.toggle("mdmeow-modal-actions-separated", hasSections);
+
+    if (options.sections) {
+      for (const section of options.sections) {
+        const box = document.createElement("div");
+        box.className = "mdmeow-modal-section";
+
+        if (section.label) {
+          const labelEl = document.createElement("p");
+          labelEl.className = "mdmeow-modal-section-label";
+          labelEl.textContent = section.label;
+          box.appendChild(labelEl);
+        }
+
+        if (section.file) {
+          const fileEl = document.createElement("p");
+          fileEl.className = "mdmeow-modal-section-file";
+          fileEl.textContent = section.file;
+          if (section.fileTitle) fileEl.title = section.fileTitle;
+          box.appendChild(fileEl);
+        }
+
+        const actionsEl = document.createElement("div");
+        actionsEl.className = "mdmeow-modal-section-actions";
+        for (const item of section.buttons) {
+          actionsEl.appendChild(makeButton(item));
+        }
+        box.appendChild(actionsEl);
+        appDialogSectionsEl.appendChild(box);
+      }
+    }
+
+    for (const item of options.buttons) {
+      appDialogActionsEl.appendChild(makeButton(item));
     }
 
     appDialogEl.hidden = false;
     requestAnimationFrame(() => {
-      if (!appDialogEl.hidden) firstBtn?.focus();
+      if (!appDialogEl.hidden) (preferredBtn ?? firstBtn)?.focus();
     });
   });
 }
@@ -1376,7 +1462,7 @@ function askSaveBeforeClose(tab: Tab): Promise<SavePromptChoice> {
     title: t("savePrompt.title"),
     message: t("savePrompt.message", { name: baseName(tab.path) }),
     buttons: [
-      { label: t("savePrompt.save"), value: "save" },
+      { label: t("savePrompt.save"), value: "save", autoFocus: true },
       { label: t("savePrompt.discard"), value: "discard" },
       { label: t("savePrompt.cancel"), value: "cancel" },
     ],
@@ -1385,38 +1471,139 @@ function askSaveBeforeClose(tab: Tab): Promise<SavePromptChoice> {
   });
 }
 
-async function resolveDirtyTabsBeforeExit(customMessage?: string): Promise<boolean> {
-  if (dirtySyncTimer !== undefined) syncActiveDirtyNow();
-  const dirtyTabs = tabBar.tabs.filter((tab) => tab.dirty);
-  if (dirtyTabs.length === 0) return true;
+function askSaveBeforeExit(
+  tab: Tab,
+  remainingCount: number,
+  note?: string,
+): Promise<ExitSavePromptChoice> {
+  const docName = baseName(tab.path);
+  if (remainingCount <= 1) {
+    return showAppDialog<ExitSavePromptChoice>({
+      title: t("savePrompt.title"),
+      message: t("savePrompt.message", { name: docName }),
+      note,
+      buttons: [
+        { label: t("savePrompt.save"), value: "save", autoFocus: true },
+        { label: t("savePrompt.discard"), value: "discard" },
+        { label: t("savePrompt.cancel"), value: "cancel" },
+      ],
+      cancelValue: "cancel",
+      restoreEditorFocusOnCancel: true,
+    });
+  }
 
-  const text =
-    customMessage ??
-    (dirtyTabs.length === 1
-      ? t("savePrompt.message", { name: baseName(dirtyTabs[0].path) })
-      : t("savePrompt.messageMulti", { count: dirtyTabs.length }));
-
-  const choice = await showAppDialog<SavePromptChoice>({
-    title: t("savePrompt.title"),
-    message: text,
-    buttons: [
-      { label: t("savePrompt.save"), value: "save" },
-      { label: t("savePrompt.discard"), value: "discard" },
-      { label: t("savePrompt.cancel"), value: "cancel" },
+  return showAppDialog<ExitSavePromptChoice>({
+    title: t("savePrompt.remainingTitle", { count: remainingCount }),
+    note,
+    sections: [
+      {
+        buttons: [
+          { label: t("savePrompt.saveAll"), value: "save_all" },
+          { label: t("savePrompt.discardAll"), value: "discard_all" },
+        ],
+      },
+      {
+        label: t("savePrompt.currentDoc"),
+        file: docName,
+        fileTitle: tab.path ?? undefined,
+        buttons: [
+          { label: t("savePrompt.save"), value: "save", autoFocus: true },
+          { label: t("savePrompt.discard"), value: "discard" },
+        ],
+      },
     ],
+    buttons: [{ label: t("savePrompt.cancel"), value: "cancel" }],
     cancelValue: "cancel",
     restoreEditorFocusOnCancel: true,
   });
+}
 
-  if (choice === "cancel") return false;
-  if (choice === "discard") return true;
-
-  for (const tab of dirtyTabs) {
-    if (!tabBar.tabs.includes(tab) || !tab.dirty) continue;
-    const saved = await saveTabOrAs(tab);
-    if (!saved) return false;
+async function activateTabForExitPrompt(tab: Tab): Promise<void> {
+  if (tabBar.active !== tab) {
+    tabBar.activate(tab.id);
   }
-  return true;
+  await currentViewLoad;
+  await paintFrame();
+}
+
+async function resolveDirtyTabsBeforeExit(note?: string): Promise<boolean> {
+  if (dirtySyncTimer !== undefined) syncActiveDirtyNow();
+  const allDirty = tabBar.tabs.filter((tab) => tab.dirty);
+  if (allDirty.length === 0) return true;
+
+  // Prefer the active tab if it is dirty, then traverse the rest left-to-right.
+  const activeTab = tabBar.active;
+  const remaining: Tab[] =
+    activeTab && activeTab.dirty
+      ? [activeTab, ...allDirty.filter((tab) => tab !== activeTab)]
+      : [...allDirty];
+
+  // Clear overlays so the user can inspect each unsaved document behind the dialog.
+  if (settingsPanel.isOpen) settingsPanel.close();
+  if (!aboutEl.hidden) closeAbout();
+  if (!mikuEasterEl.hidden) closeMikuEaster();
+  closeOpenMenu();
+  closeExportMenu();
+  closeWidgetPrompt();
+
+  resolvingExitPrompts = true;
+  let restoreFocus = false;
+  try {
+    while (remaining.length > 0) {
+      const tab = remaining[0];
+      if (!tabBar.tabs.includes(tab) || !tab.dirty) {
+        remaining.shift();
+        continue;
+      }
+
+      await activateTabForExitPrompt(tab);
+      const choice = await askSaveBeforeExit(tab, remaining.length, note);
+
+      if (choice === "cancel") {
+        return false;
+      }
+
+      if (choice === "discard_all") {
+        return true;
+      }
+
+      if (choice === "save_all") {
+        for (const pending of remaining) {
+          if (!tabBar.tabs.includes(pending) || !pending.dirty) continue;
+          if (!pending.path) {
+            await activateTabForExitPrompt(pending);
+          }
+          const saved = await saveTabOrAs(pending);
+          if (!saved) {
+            await activateTabForExitPrompt(pending);
+            restoreFocus = true;
+            return false;
+          }
+        }
+        return true;
+      }
+
+      if (choice === "save") {
+        const saved = await saveTabOrAs(tab);
+        if (!saved) {
+          restoreFocus = true;
+          return false;
+        }
+        remaining.shift();
+        continue;
+      }
+
+      // Deferred discard: keep edits in memory until exit is confirmed, so
+      // cancelling on a later document never loses changes here.
+      remaining.shift();
+    }
+    return true;
+  } finally {
+    resolvingExitPrompts = false;
+    if (restoreFocus) {
+      (codeViewVisible ? codeEditor : editor).focus();
+    }
+  }
 }
 
 // --- about panel --------------------------------------------------------
@@ -1616,13 +1803,27 @@ async function checkVersion(silent: boolean): Promise<void> {
 }
 
 async function usePreparedVersion(): Promise<void> {
-  if (!preparedVersion) return;
-  if (!(await resolveDirtyTabsBeforeExit(t("update.unsavedInstall")))) return;
+  if (!preparedVersion || closing) return;
+  closing = true;
+  const originalActiveTab = tabBar.active;
+  if (!(await resolveDirtyTabsBeforeExit(t("update.unsavedInstall")))) {
+    closing = false;
+    persistSoon();
+    return;
+  }
 
+  window.clearTimeout(geometryCaptureTimer);
+  syncSessionSettings(originalActiveTab);
   await captureGeometry();
   await flushSettings();
-  await invoke("use_prepared_version", { version: preparedVersion.version });
-  await win.destroy();
+  try {
+    await invoke("use_prepared_version", { version: preparedVersion.version });
+    await win.destroy();
+  } catch (err) {
+    closing = false;
+    persistSoon();
+    await showAppMessage(t("update.failed", { err: String(err) }), "error");
+  }
 }
 
 async function prepareLatestVersion(): Promise<void> {
@@ -1895,6 +2096,8 @@ function wireShortcuts(): void {
       }
     }
 
+    if (!appDialogEl.hidden || !widgetPromptEl.hidden || closing) return;
+
     for (const action of Object.keys(handlers) as ShortcutAction[]) {
       if (!matchesShortcut(e, settings.shortcuts[action])) continue;
       if (
@@ -2011,11 +2214,14 @@ let closing = false;
 async function quitApp(): Promise<void> {
   if (closing) return;
   closing = true;
+  const originalActiveTab = tabBar.active;
   if (!(await resolveDirtyTabsBeforeExit())) {
     closing = false;
+    persistSoon();
     return;
   }
   window.clearTimeout(geometryCaptureTimer);
+  syncSessionSettings(originalActiveTab);
   await captureGeometry();
   await flushSettings();
   await win.destroy();

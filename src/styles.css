@@ -1857,12 +1857,49 @@ body.mdmeow-file-drag::after {
   font-size: 12px;
   line-height: 1.55;
 }
+.mdmeow-modal-sections {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.mdmeow-modal-section {
+  padding: 12px 0;
+}
+.mdmeow-modal-section:first-child {
+  padding-top: 2px;
+}
+.mdmeow-modal-section + .mdmeow-modal-section {
+  border-top: 1px solid var(--border);
+}
+.mdmeow-modal-section-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--bar-fg);
+}
+.mdmeow-modal-section-file {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.mdmeow-modal-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .mdmeow-modal-actions {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+}
+.mdmeow-modal-actions.mdmeow-modal-actions-separated {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 .mdmeow-modal-btn {
   min-width: 78px;
